@@ -26,14 +26,19 @@ class Meal {
     );
   }
 
-  Map<String, dynamic> toJson() {
-    return {
-      '_id': id,
+  Map<String, dynamic> toJson({bool forApi = true}) {
+    final map = {
       'name': name,
       'kcal': kcal,
       'proteins': proteins,
       'carbs': carbs,
       'fats': fats,
     };
+
+    if (!forApi) {
+      map['_id'] = id;
+    }
+
+    return map;
   }
 }

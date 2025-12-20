@@ -1,22 +1,29 @@
-import 'dart:ffi';
-
 import 'package:flutter/material.dart';
 import '../services/api_service.dart';
 import '../models/meal.dart';
 import 'add_meal_screen.dart';
+import '../theme/app_colors.dart';
 
 class MealsScreen extends StatefulWidget {
   final ApiService api;
-  MealsScreen({required this.api});
+  final String role; // <-- rôle de l'utilisateur
+
+  const MealsScreen({required this.api, required this.role, super.key});
 
   @override
-  _MealsScreenState createState() => _MealsScreenState();
+  State<MealsScreen> createState() => _MealsScreenState();
 }
 
 class _MealsScreenState extends State<MealsScreen> {
   List<Meal> meals = [];
   bool loading = true;
   double totalCalories = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    fetchMeals();
+  }
 
   void fetchMeals() async {
     final list = await widget.api.getMeals();
@@ -33,81 +40,73 @@ class _MealsScreenState extends State<MealsScreen> {
       fetchMeals();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Repas supprimé avec succès'),
-          backgroundColor: Colors.green,
+          content: const Text('Repas supprimé avec succès'),
+          backgroundColor: AppColors.secondary,
         ),
       );
     }
   }
 
   @override
-  void initState() {
-    super.initState();
-    fetchMeals();
-  }
-
-  @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Color(0xFFF8F9FA),
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: Text(
+        title: const Text(
           'MES REPAS',
           style: TextStyle(
             fontWeight: FontWeight.bold,
-            color: Colors.white,
             letterSpacing: 1.2,
           ),
         ),
-        backgroundColor: Color(0xFF1A2980),
-        elevation: 0,
         centerTitle: true,
-        iconTheme: IconThemeData(color: Colors.white),
+        backgroundColor: AppColors.primary,
+        foregroundColor: Colors.white,
+        elevation: 0,
       ),
       body: Column(
         children: [
-          // Header avec total calories
+          /// HEADER CALORIES
           Container(
             width: double.infinity,
-            padding: EdgeInsets.all(20),
-            decoration: BoxDecoration(
+            padding: const EdgeInsets.all(20),
+            decoration: const BoxDecoration(
               gradient: LinearGradient(
-                begin: Alignment.centerLeft,
-                end: Alignment.centerRight,
                 colors: [
-                  Color(0xFF1A2980),
-                  Color(0xFF26D0CE),
+                  AppColors.primary,
+                  AppColors.secondary,
                 ],
               ),
             ),
             child: Column(
               children: [
-                Text(
-                  'Total Calories Aujourd\'hui',
+                const Text(
+                  'Total Calories Aujourd’hui',
                   style: TextStyle(
                     color: Colors.white70,
                     fontSize: 16,
                   ),
                 ),
-                SizedBox(height: 8),
+                const SizedBox(height: 8),
                 Text(
                   '${totalCalories.round()} kcal',
-                  style: TextStyle(
+                  style: const TextStyle(
                     color: Colors.white,
                     fontSize: 32,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
-                SizedBox(height: 8),
+                const SizedBox(height: 10),
                 LinearProgressIndicator(
-                  value: totalCalories / 2000, // Objectif de 2000 kcal
-                  backgroundColor: Colors.white.withOpacity(0.3),
-                  valueColor: AlwaysStoppedAnimation<Color>(Color(0xFFFF6B6B)),
+                  value: totalCalories / 2000,
+                  backgroundColor: Colors.white24,
+                  valueColor:
+                  const AlwaysStoppedAnimation(AppColors.accent),
                   minHeight: 6,
                 ),
-                SizedBox(height: 4),
-                Text(
-                  'Objectif: 2000 kcal',
+                const SizedBox(height: 6),
+                const Text(
+                  'Objectif : 2000 kcal',
                   style: TextStyle(
                     color: Colors.white70,
                     fontSize: 12,
@@ -117,181 +116,121 @@ class _MealsScreenState extends State<MealsScreen> {
             ),
           ),
 
-          // Suggestions de repas healthy
+          /// SUGGESTIONS
           Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'SUGGESTIONS HEALTHY',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF1A2980),
-                      ),
-                    ),
-                    Icon(Icons.local_fire_department, color: Color(0xFFFF6B6B)),
-                  ],
-                ),
-                SizedBox(height: 12),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      _buildHealthyMealSuggestion(
-                        'Salade César Light',
-                        320,
-                        Icons.eco,
-                        Colors.green,
-                      ),
-                      SizedBox(width: 12),
-                      _buildHealthyMealSuggestion(
-                        'Poulet Grillé & Légumes',
-                        450,
-                        Icons.restaurant,
-                        Color(0xFF26D0CE),
-                      ),
-                      SizedBox(width: 12),
-                      _buildHealthyMealSuggestion(
-                        'Smoothie Protéiné',
-                        280,
-                        Icons.local_drink,
-                        Color(0xFFFF6B6B),
-                      ),
-                      SizedBox(width: 12),
-                      _buildHealthyMealSuggestion(
-                        'Omelette aux Légumes',
-                        350,
-                        Icons.breakfast_dining,
-                        Colors.orange,
-                      ),
-                    ],
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: const [
+                Text(
+                  'SUGGESTIONS HEALTHY',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.primary,
+                    fontSize: 16,
                   ),
+                ),
+                Icon(
+                  Icons.local_fire_department,
+                  color: AppColors.accent,
                 ),
               ],
             ),
           ),
 
-          // Liste des repas
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              children: [
+                _buildHealthyMealSuggestion(
+                    'Salade César Light', 320, Icons.eco, AppColors.secondary),
+                const SizedBox(width: 12),
+                _buildHealthyMealSuggestion(
+                    'Poulet & Légumes', 450, Icons.restaurant, AppColors.primary),
+                const SizedBox(width: 12),
+                _buildHealthyMealSuggestion(
+                    'Smoothie Protéiné', 280, Icons.local_drink, AppColors.accent),
+              ],
+            ),
+          ),
+
+          /// TITRE LISTE
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16.0),
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
+                const Text(
                   'MES REPAS',
                   style: TextStyle(
-                    fontSize: 16,
                     fontWeight: FontWeight.bold,
-                    color: Color(0xFF1A2980),
+                    color: AppColors.primary,
+                    fontSize: 16,
                   ),
                 ),
                 Text(
                   '${meals.length} repas',
-                  style: TextStyle(
-                    color: Colors.grey.shade600,
-                  ),
+                  style: const TextStyle(color: AppColors.textLight),
                 ),
               ],
             ),
           ),
 
+          /// LISTE
           Expanded(
             child: loading
-                ? Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  CircularProgressIndicator(
-                    valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF1A2980)),
-                  ),
-                  SizedBox(height: 16),
-                  Text(
-                    'Chargement de vos repas...',
-                    style: TextStyle(
-                      color: Color(0xFF1A2980),
-                      fontSize: 16,
-                    ),
-                  ),
-                ],
+                ? const Center(
+              child: CircularProgressIndicator(
+                color: AppColors.primary,
               ),
             )
                 : meals.isEmpty
-                ? Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.restaurant_menu,
-                    size: 80,
-                    color: Colors.grey.shade400,
-                  ),
-                  SizedBox(height: 16),
-                  Text(
-                    'Aucun repas enregistré',
-                    style: TextStyle(
-                      fontSize: 18,
-                      color: Colors.grey.shade600,
-                    ),
-                  ),
-                  SizedBox(height: 8),
-                  Text(
-                    'Ajoutez votre premier repas !',
-                    style: TextStyle(
-                      color: Colors.grey.shade500,
-                    ),
-                  ),
-                ],
+                ? const Center(
+              child: Text(
+                'Aucun repas enregistré',
+                style: TextStyle(color: AppColors.textLight),
               ),
             )
                 : ListView.builder(
-              padding: EdgeInsets.all(16),
+              padding: const EdgeInsets.all(16),
               itemCount: meals.length,
               itemBuilder: (context, index) {
-                final meal = meals[index];
-                return _buildMealCard(meal, index);
+                return _buildMealCard(meals[index], index);
               },
             ),
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => AddMealScreen(api: widget.api, onAdded: fetchMeals)),
-        ).then((_) => fetchMeals()),
-        child: Container(
-          width: 60,
-          height: 60,
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [Color(0xFFFF6B6B), Color(0xFFFF8E53)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            shape: BoxShape.circle,
-            boxShadow: [
-              BoxShadow(
-                color: Color(0xFFFF6B6B).withOpacity(0.4),
-                blurRadius: 10,
-                offset: Offset(0, 4),
+
+      /// FAB uniquement pour les coachs
+      floatingActionButton: widget.role == 'coach'
+          ? FloatingActionButton(
+        backgroundColor: AppColors.primary,
+        onPressed: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => AddMealScreen(
+                api: widget.api,
+                onAdded: fetchMeals,
               ),
-            ],
-          ),
-          child: Icon(Icons.add, color: Colors.white, size: 30),
-        ),
-      ),
+            ),
+          );
+        },
+        child: const Icon(Icons.add, color: Colors.white),
+      )
+          : null,
     );
   }
 
-  Widget _buildHealthyMealSuggestion(String name, int kcal, IconData icon, Color color) {
+  /// ---------- WIDGETS ----------
+
+  Widget _buildHealthyMealSuggestion(
+      String name, int kcal, IconData icon, Color color) {
     return GestureDetector(
-      onTap: () {
-        // Pré-remplir le formulaire avec cette suggestion
+      onTap: widget.role == 'coach'
+          ? () {
         Navigator.push(
           context,
           MaterialPageRoute(
@@ -302,41 +241,39 @@ class _MealsScreenState extends State<MealsScreen> {
               initialKcal: kcal.toDouble(),
             ),
           ),
-        ).then((_) => fetchMeals());
-      },
+        );
+      }
+          : null,
       child: Container(
-        padding: EdgeInsets.all(12),
+        width: 140,
+        padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: color.withOpacity(0.1),
+          color: color.withOpacity(0.08),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: color.withOpacity(0.3)),
         ),
         child: Column(
           children: [
-            Container(
-              padding: EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: color,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(icon, color: Colors.white, size: 20),
+            CircleAvatar(
+              backgroundColor: color,
+              child: Icon(icon, color: Colors.white),
             ),
-            SizedBox(height: 8),
+            const SizedBox(height: 8),
             Text(
               name,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF1A2980),
-              ),
               textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontWeight: FontWeight.w600,
+                color: AppColors.textDark,
+                fontSize: 12,
+              ),
             ),
-            SizedBox(height: 4),
+            const SizedBox(height: 4),
             Text(
               '$kcal kcal',
-              style: TextStyle(
+              style: const TextStyle(
                 fontSize: 11,
-                color: Colors.grey.shade600,
+                color: AppColors.textLight,
               ),
             ),
           ],
@@ -346,89 +283,41 @@ class _MealsScreenState extends State<MealsScreen> {
   }
 
   Widget _buildMealCard(Meal meal, int index) {
-    return Container(
-      margin: EdgeInsets.only(bottom: 12),
-      child: Card(
-        elevation: 4,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.centerLeft,
-              end: Alignment.centerRight,
-              colors: [
-                _getMealColor(index).withOpacity(0.9),
-                _getMealColor(index).withOpacity(0.7),
-              ],
-            ),
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: ListTile(
-            contentPadding: EdgeInsets.all(16),
-            leading: Container(
-              width: 50,
-              height: 50,
-              decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.2),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                _getMealIcon(meal.name),
-                color: Colors.white,
-                size: 24,
-              ),
-            ),
-            title: Text(
-              meal.name,
-              style: TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.bold,
-                fontSize: 16,
-              ),
-            ),
-            subtitle: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SizedBox(height: 4),
-                Row(
-                  children: [
-                    Icon(Icons.local_fire_department, color: Colors.white70, size: 16),
-                    SizedBox(width: 4),
-                    Text(
-                      '${meal.kcal} kcal',
-                      style: TextStyle(
-                        color: Colors.white70,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
+    final color = _mealColors[index % _mealColors.length];
 
-              ],
-            ),
-            trailing: PopupMenuButton(
-              icon: Icon(Icons.more_vert, color: Colors.white),
-              itemBuilder: (context) => [
-                PopupMenuItem(
-                  value: 'delete',
-                  child: Row(
-                    children: [
-                      Icon(Icons.delete, color: Colors.red),
-                      SizedBox(width: 8),
-                      Text('Supprimer'),
-                    ],
-                  ),
-                ),
-              ],
-              onSelected: (value) {
-                if (value == 'delete') {
-                  _showDeleteDialog(meal);
-                }
-              },
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          gradient: LinearGradient(
+            colors: [color, color.withOpacity(0.7)],
+          ),
+        ),
+        child: ListTile(
+          contentPadding: const EdgeInsets.all(16),
+          leading: CircleAvatar(
+            backgroundColor: Colors.white24,
+            child: Icon(_getMealIcon(meal.name), color: Colors.white),
+          ),
+          title: Text(
+            meal.name,
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.bold,
             ),
           ),
+          subtitle: Text(
+            '${meal.kcal} kcal',
+            style: const TextStyle(color: Colors.white70),
+          ),
+          trailing: widget.role == 'coach'
+              ? IconButton(
+            icon: const Icon(Icons.delete, color: Colors.white),
+            onPressed: () => _showDeleteDialog(meal),
+          )
+              : null,
         ),
       ),
     );
@@ -437,55 +326,43 @@ class _MealsScreenState extends State<MealsScreen> {
   void _showDeleteDialog(Meal meal) {
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Supprimer le repas'),
-        content: Text('Êtes-vous sûr de vouloir supprimer "${meal.name}" ?'),
+      builder: (_) => AlertDialog(
+        title: const Text('Supprimer le repas'),
+        content: Text('Supprimer "${meal.name}" ?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: Text('Annuler', style: TextStyle(color: Colors.grey)),
+            child: const Text('Annuler'),
           ),
           TextButton(
             onPressed: () {
               Navigator.pop(context);
               _deleteMeal(meal.id);
             },
-            child: Text('Supprimer', style: TextStyle(color: Colors.red)),
+            child: const Text(
+              'Supprimer',
+              style: TextStyle(color: AppColors.danger),
+            ),
           ),
         ],
       ),
     );
   }
 
-  Color _getMealColor(int index) {
-    List<Color> colors = [
-      Color(0xFF4ECDC4),
-      Color(0xFF45B7D1),
-      Color(0xFF96CEB4),
-      Color(0xFFFFEAA7),
-      Color(0xFFDDA0DD),
-    ];
-    return colors[index % colors.length];
-  }
+  /// ---------- HELPERS ----------
 
-  IconData _getMealIcon(String mealName) {
-    final name = mealName.toLowerCase();
-    if (name.contains('salade') || name.contains('légume')) {
-      return Icons.eco;
-    } else if (name.contains('poulet') || name.contains('viande')) {
-      return Icons.restaurant;
-    } else if (name.contains('smoothie') || name.contains('jus')) {
-      return Icons.local_drink;
-    } else if (name.contains('poisson')) {
-      return Icons.set_meal;
-    } else if (name.contains('oeuf') || name.contains('omelette')) {
-      return Icons.breakfast_dining;
-    } else {
-      return Icons.restaurant_menu;
-    }
-  }
+  final List<Color> _mealColors = const [
+    AppColors.primary,
+    AppColors.secondary,
+    AppColors.accent,
+  ];
 
-  String _formatDate(DateTime date) {
-    return '${date.day}/${date.month}/${date.year}';
+  IconData _getMealIcon(String name) {
+    final n = name.toLowerCase();
+    if (n.contains('salade')) return Icons.eco;
+    if (n.contains('poulet') || n.contains('viande')) return Icons.restaurant;
+    if (n.contains('smoothie')) return Icons.local_drink;
+    if (n.contains('oeuf')) return Icons.breakfast_dining;
+    return Icons.restaurant_menu;
   }
 }

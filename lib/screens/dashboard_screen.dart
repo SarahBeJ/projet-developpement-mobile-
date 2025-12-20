@@ -3,333 +3,261 @@ import '../services/api_service.dart';
 import 'meals_screen.dart';
 import 'exercises_screen.dart';
 import 'bmr_screen.dart';
-import 'chat_screen.dart'; // Assure-toi d'avoir créé cette page
+import 'login_screen.dart';
+import 'UserProfileScreen.dart';
+import '../theme/app_colors.dart';
+
 
 class DashboardScreen extends StatefulWidget {
   final ApiService api;
-  DashboardScreen({required this.api});
+  const DashboardScreen({super.key, required this.api});
 
   @override
-  _DashboardScreenState createState() => _DashboardScreenState();
+  State<DashboardScreen> createState() => _DashboardScreenState();
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
-  final PageController _pageController = PageController();
-  int _currentIndex = 0;
+  final PageController _controller = PageController();
+  int _index = 0;
+  late String role; // <-- on déclare la variable
+
+  @override
+  void initState() {
+    super.initState();
+    role = widget.api.role ?? 'user'; // <-- on récupère le rôle ici
+  }
 
   List<Widget> get _screens => [
-    _HomeScreen(api: widget.api),
-    MealsScreen(api: widget.api),
+    HomeScreen(api: widget.api),
+    MealsScreen(api: widget.api, role: role), // rôle transmis correctement
     ExercisesScreen(api: widget.api),
     BmrScreen(),
   ];
 
-  @override
-  void dispose() {
-    _pageController.dispose();
-    super.dispose();
+
+  void logout() {
+    widget.api.logout(); // <-- déconnecte le token et le rôle
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(builder: (_) => const LoginScreen()),
+          (route) => false,
+    );
+  }
+
+  void openProfile() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => UserProfileScreen(api: widget.api)),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Color(0xFFF8F9FA),
+      backgroundColor: AppColors.background,
       body: PageView(
-        controller: _pageController,
-        onPageChanged: (index) => setState(() => _currentIndex = index),
+        controller: _controller,
+        onPageChanged: (i) => setState(() => _index = i),
         children: _screens,
       ),
-      bottomNavigationBar: _buildBottomNavigationBar(),
+      bottomNavigationBar: _bottomBar(),
     );
   }
 
-  BottomNavigationBar _buildBottomNavigationBar() {
-    return BottomNavigationBar(
-      currentIndex: _currentIndex,
-      onTap: (index) {
-        _pageController.animateToPage(index,
-            duration: Duration(milliseconds: 350), curve: Curves.easeInOut);
-        setState(() => _currentIndex = index);
-      },
-      type: BottomNavigationBarType.fixed,
-      backgroundColor: Colors.white,
-      selectedItemColor: Color(0xFF1A2980),
-      unselectedItemColor: Colors.grey,
-      selectedLabelStyle: TextStyle(fontWeight: FontWeight.bold),
-      items: [
-        BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Accueil'),
-        BottomNavigationBarItem(icon: Icon(Icons.restaurant), label: 'Repas'),
-        BottomNavigationBarItem(icon: Icon(Icons.fitness_center), label: 'Exercices'),
-        BottomNavigationBarItem(icon: Icon(Icons.calculate), label: 'BMR'),
-      ],
+  Widget _bottomBar() {
+    return Container(
+      decoration: BoxDecoration(
+        boxShadow: [BoxShadow(color: Colors.black12, blurRadius: 10)],
+      ),
+      child: BottomNavigationBar(
+        currentIndex: _index,
+        onTap: (i) {
+          _controller.animateToPage(
+            i,
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeOut,
+          );
+          setState(() => _index = i);
+        },
+        type: BottomNavigationBarType.fixed,
+        backgroundColor: Colors.white,
+        selectedItemColor: AppColors.primary,
+        unselectedItemColor: AppColors.textLight,
+        selectedLabelStyle: const TextStyle(fontWeight: FontWeight.bold),
+        items: const [
+          BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Accueil'),
+          BottomNavigationBarItem(icon: Icon(Icons.restaurant), label: 'Repas'),
+          BottomNavigationBarItem(icon: Icon(Icons.fitness_center), label: 'Sport'),
+          BottomNavigationBarItem(icon: Icon(Icons.calculate), label: 'BMR'),
+        ],
+      ),
     );
   }
 }
 
-/// HOME SCREEN
-class _HomeScreen extends StatelessWidget {
+/* ------------------------------- HOME SCREEN ------------------------------ */
+
+class HomeScreen extends StatelessWidget {
   final ApiService api;
-  const _HomeScreen({required this.api});
-
-  static final List<Map<String, dynamic>> _sportEvents = [
-    {'title': 'Marathon de Paris', 'date': '15 Oct 2024', 'image': '', 'price': 'Gratuit', 'category': 'Course'},
-    {'title': 'Tournoi de Tennis', 'date': '22 Nov 2024', 'image': '', 'price': '\$25', 'category': 'Tennis'},
-    {'title': 'Yoga en Plein Air', 'date': '5 Dec 2024', 'image': '', 'price': '\$15', 'category': 'Yoga'},
-    {'title': 'Compétition Natation', 'date': '12 Jan 2025', 'image': '', 'price': '\$30', 'category': 'Natation'},
-  ];
-
-  static final List<Map<String, dynamic>> _gymPackages = [
-    {'title': 'Pack Débutant', 'duration': '3 mois', 'price': '\$99', 'features': ['Accès illimité', 'Coach personnel', 'Nutrition']},
-    {'title': 'Pack Intermédiaire', 'duration': '6 mois', 'price': '\$179', 'features': ['Accès illimité', 'Coach personnel', 'Nutrition', 'Massages']},
-    {'title': 'Pack Expert', 'duration': '1 an', 'price': '\$299', 'features': ['Accès illimité', 'Coach personnel', 'Nutrition', 'Massages', 'Équipement premium']},
-  ];
+  const HomeScreen({super.key, required this.api});
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: CustomScrollView(
-        slivers: [
-          SliverAppBar(
-            pinned: true,
-            backgroundColor: Color(0xFF1A2980),
-            expandedHeight: 120,
-            flexibleSpace: FlexibleSpaceBar(
-              title: Text('SPORT NUTRITION PRO', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-              centerTitle: true,
-              background: Container(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [Color(0xFF1A2980), Color(0xFF26D0CE)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                ),
-              ),
-            ),
-            actions: [
-              IconButton(icon: Icon(Icons.notifications), onPressed: () {}),
-              IconButton(icon: Icon(Icons.person), onPressed: () {}),
-            ],
+    return CustomScrollView(
+      slivers: [
+        _appBar(context),
+        SliverPadding(
+          padding: const EdgeInsets.all(16),
+          sliver: SliverList(
+            delegate: SliverChildListDelegate([
+              _welcomeCard(),
+              const SizedBox(height: 24),
+              _quickActions(),
+              const SizedBox(height: 24),
+              _statsCard(),
+            ]),
           ),
-          SliverPadding(
-            padding: EdgeInsets.all(16),
-            sliver: SliverList(
-              delegate: SliverChildListDelegate(
-                [
-                  _buildWelcomeCard(context),
-                  SizedBox(height: 24),
-                  _HorizontalSection<Map<String, dynamic>>(
-                    title: 'ÉVÉNEMENTS SPORTIFS',
-                    items: _sportEvents,
-                    itemBuilder: _eventCardBuilder,
-                    height: 200,
-                    seeMore: () {},
-                  ),
-                  SizedBox(height: 24),
-                  _HorizontalSection<Map<String, dynamic>>(
-                    title: 'PACKS SALLE DE SPORT',
-                    items: _gymPackages,
-                    itemBuilder: _packageCardBuilder,
-                    height: 220,
-                    seeMore: () {},
-                  ),
-                  SizedBox(height: 24),
-                  _buildSpecialOffer(context),
-                  SizedBox(height: 24),
-                ],
-              ),
+        ),
+      ],
+    );
+  }
+
+  SliverAppBar _appBar(BuildContext context) {
+    return SliverAppBar(
+      pinned: true,
+      backgroundColor: AppColors.primary,
+      expandedHeight: 120,
+      flexibleSpace: FlexibleSpaceBar(
+        title: const Text(
+          'SPORT NUTRITION',
+          style: TextStyle(fontWeight: FontWeight.bold),
+        ),
+        centerTitle: true,
+        background: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              colors: [AppColors.primary, Color(0xFF4FACFE)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
             ),
           ),
+        ),
+      ),
+      actions: [
+        IconButton(
+          icon: const Icon(Icons.person),
+          onPressed: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => UserProfileScreen(api: api)),
+          ),
+        ),
+        IconButton(
+          icon: const Icon(Icons.logout),
+          onPressed: () => Navigator.pushAndRemoveUntil(
+            context,
+            MaterialPageRoute(builder: (_) => const LoginScreen()),
+                (route) => false,
+          ),
+        ),
+        const SizedBox(width: 12),
+      ],
+    );
+  }
+
+  Widget _welcomeCard() {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(18),
+        gradient: const LinearGradient(colors: [AppColors.primary, Color(0xFF4FACFE)]),
+        boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 12, offset: Offset(0, 6))],
+      ),
+      child: const Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Bienvenue 👋', style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
+          SizedBox(height: 6),
+          Text('Suivez votre nutrition, vos entraînements et vos performances', style: TextStyle(color: Colors.white70)),
         ],
       ),
     );
   }
 
-  Widget _buildWelcomeCard(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(colors: [Color(0xFF1A2980), Color(0xFF26D0CE)], begin: Alignment.topLeft, end: Alignment.bottomRight),
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [BoxShadow(color: Colors.black12, blurRadius: 10, offset: Offset(0, 6))],
-      ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Bienvenue !', style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold)),
-        SizedBox(height: 8),
-        Text('Découvrez nos événements sportifs et nos offres exclusives', style: TextStyle(color: Colors.white70, fontSize: 14)),
-      ]),
+  Widget _quickActions() {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        _actionCard(Icons.restaurant, 'Repas', AppColors.secondary),
+        _actionCard(Icons.fitness_center, 'Exercices', AppColors.primary),
+        _actionCard(Icons.calculate, 'BMR', AppColors.accent),
+      ],
     );
   }
 
-  Color _getEventColor(int index) {
-    List<Color> colors = [Color(0xFF1A2980), Color(0xFF26D0CE), Color(0xFFFF6B6B), Color(0xFF4ECDC4)];
-    return colors[index % colors.length];
-  }
-
-  Color _getPackageColor(int index) {
-    List<Color> colors = [Color(0xFF1A2980), Color(0xFF26D0CE), Color(0xFFFF6B6B)];
-    return colors[index % colors.length];
-  }
-
-  Widget _eventCardBuilder(Map<String, dynamic> event, int index) {
-    final color = _getEventColor(index);
-    return Container(
-      width: 280,
-      margin: EdgeInsets.only(right: 12),
-      child: Card(
-        elevation: 6,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+  Widget _actionCard(IconData icon, String label, Color color) {
+    return Expanded(
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 6),
+        padding: const EdgeInsets.symmetric(vertical: 18),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 8)],
+        ),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              height: 120,
-              decoration: BoxDecoration(
-                color: color,
-                borderRadius: BorderRadius.only(topLeft: Radius.circular(12), topRight: Radius.circular(12)),
-              ),
-              child: Center(child: Icon(Icons.sports, color: Colors.white, size: 40)),
+            CircleAvatar(
+              radius: 22,
+              backgroundColor: color.withOpacity(0.15),
+              child: Icon(icon, color: color),
             ),
-            Padding(
-              padding: EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(event['title'], style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16), maxLines: 1, overflow: TextOverflow.ellipsis),
-                  SizedBox(height: 6),
-                  Row(
-                    children: [
-                      Icon(Icons.calendar_today, size: 14, color: Colors.grey),
-                      SizedBox(width: 6),
-                      Text(event['date'], style: TextStyle(fontSize: 12, color: Colors.grey))
-                    ],
-                  ),
-                  SizedBox(height: 10),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Container(
-                        padding: EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                        decoration: BoxDecoration(color: color.withOpacity(0.12), borderRadius: BorderRadius.circular(8)),
-                        child: Text(event['category'], style: TextStyle(fontSize: 11, color: color, fontWeight: FontWeight.bold)),
-                      ),
-                      Text(event['price'], style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFFF6B6B))),
-                    ],
-                  ),
-                ],
-              ),
-            ),
+            const SizedBox(height: 8),
+            Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
           ],
         ),
       ),
     );
   }
 
-  Widget _packageCardBuilder(Map<String, dynamic> package, int index) {
-    final color = _getPackageColor(index);
+  Widget _statsCard() {
     return Container(
-      width: 180,
-      margin: EdgeInsets.only(right: 12),
-      child: Card(
-        elevation: 6,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        child: Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(colors: [color.withOpacity(0.95), color.withOpacity(0.75)], begin: Alignment.topLeft, end: Alignment.bottomRight),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          padding: EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(package['title'], style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14)),
-              SizedBox(height: 6),
-              Text(package['duration'], style: TextStyle(color: Colors.white70, fontSize: 12)),
-              SizedBox(height: 8),
-              Text(package['price'], style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18)),
-              SizedBox(height: 10),
-              ...package['features'].map<Widget>((f) => Padding(
-                padding: EdgeInsets.only(bottom: 6),
-                child: Row(children: [
-                  Icon(Icons.check, color: Colors.white, size: 12),
-                  SizedBox(width: 6),
-                  Expanded(child: Text(f, style: TextStyle(color: Colors.white, fontSize: 11))),
-                ]),
-              )),
-              Spacer(),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: () {},
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: color,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  ),
-                  child: Text('S\'ABONNER', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                ),
-              ),
-            ],
-          ),
-        ),
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 8)],
       ),
-    );
-  }
-
-  Widget _buildSpecialOffer(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.all(20),
-      decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), gradient: LinearGradient(colors: [Color(0xFFFF6B6B), Color(0xFFFF8E53)])),
       child: Column(
-        children: [
-          Text('OFFRE SPÉCIALE FIN D\'ANNÉE', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold), textAlign: TextAlign.center),
-          SizedBox(height: 8),
-          Text('-30% sur tous les abonnements\nValable jusqu\'au 31 Décembre', style: TextStyle(color: Colors.white70, fontSize: 14), textAlign: TextAlign.center),
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: const [
+          Text('Statistiques du jour', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
           SizedBox(height: 12),
-          ElevatedButton(
-            onPressed: () {},
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.white, foregroundColor: Color(0xFFFF6B6B)),
-            child: Text('PROFITER DE L\'OFFRE'),
-          ),
+          _StatRow(label: 'Calories consommées', value: '1850 kcal'),
+          _StatRow(label: 'Exercices effectués', value: '3'),
+          _StatRow(label: 'Objectif atteint', value: '78%'),
         ],
       ),
     );
   }
 }
 
-/// Generic horizontal section widget (reusable)
-class _HorizontalSection<T> extends StatelessWidget {
-  final String title;
-  final List<T> items;
-  final Widget Function(T item, int index) itemBuilder;
-  final double height;
-  final VoidCallback? seeMore;
+class _StatRow extends StatelessWidget {
+  final String label;
+  final String value;
 
-  const _HorizontalSection({required this.title, required this.items, required this.itemBuilder, this.height = 200, this.seeMore});
+  const _StatRow({required this.label, required this.value});
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          Text(title, style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF1A2980))),
-          TextButton(
-            onPressed: seeMore,
-            child: Text('VOIR PLUS', style: TextStyle(color: Color(0xFFFF6B6B), fontWeight: FontWeight.bold)),
-          ),
-        ]),
-        SizedBox(
-          height: height,
-          child: ListView.builder(
-            scrollDirection: Axis.horizontal,
-            itemCount: items.length,
-            itemBuilder: (context, index) => itemBuilder(items[index], index),
-          ),
-        ),
-      ],
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(label, style: const TextStyle(color: AppColors.textLight)),
+          Text(value, style: const TextStyle(fontWeight: FontWeight.bold)),
+        ],
+      ),
     );
   }
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../services/api_service.dart';
 import '../models/meal.dart';
+import '../theme/app_colors.dart';
 
 class AddMealScreen extends StatefulWidget {
   final ApiService api;
@@ -12,7 +13,7 @@ class AddMealScreen extends StatefulWidget {
   final double? initialFats;
 
   const AddMealScreen({
-    Key? key,
+    super.key,
     required this.api,
     required this.onAdded,
     this.initialName,
@@ -20,611 +21,269 @@ class AddMealScreen extends StatefulWidget {
     this.initialProteins,
     this.initialCarbs,
     this.initialFats,
-  }) : super(key: key);
+  });
 
   @override
-  _AddMealScreenState createState() => _AddMealScreenState();
+  State<AddMealScreen> createState() => _AddMealScreenState();
 }
 
 class _AddMealScreenState extends State<AddMealScreen> {
-  // Clé pour le formulaire de validation
   final _formKey = GlobalKey<FormState>();
 
-  // Contrôleurs pour les champs de texte
-  final TextEditingController nameController = TextEditingController();
-  final TextEditingController kcalController = TextEditingController();
-  final TextEditingController proteinsController = TextEditingController();
-  final TextEditingController carbsController = TextEditingController();
-  final TextEditingController fatsController = TextEditingController();
-  final TextEditingController descriptionController = TextEditingController();
+  final nameController = TextEditingController();
+  final kcalController = TextEditingController();
+  final proteinsController = TextEditingController();
+  final carbsController = TextEditingController();
+  final fatsController = TextEditingController();
 
-  // Variables d'état
-  String? selectedMealType = 'Petit-déjeuner';
-  List<String> mealTypes = ['Petit-déjeuner', 'Déjeuner', 'Dîner', 'Collation'];
+  String selectedMealType = 'Petit-déjeuner';
+  final mealTypes = ['Petit-déjeuner', 'Déjeuner', 'Dîner', 'Collation'];
+
   bool loading = false;
 
   @override
   void initState() {
     super.initState();
-
-    // Pré-remplir les champs si des valeurs initiales sont fournies
-    if (widget.initialName != null) {
-      nameController.text = widget.initialName!;
-    }
-    if (widget.initialKcal != null) {
-      kcalController.text = widget.initialKcal!.round().toString();
-    }
-    if (widget.initialProteins != null) {
-      proteinsController.text = widget.initialProteins!.round().toString();
-    }
-    if (widget.initialCarbs != null) {
-      carbsController.text = widget.initialCarbs!.round().toString();
-    }
-    if (widget.initialFats != null) {
-      fatsController.text = widget.initialFats!.round().toString();
-    }
+    if (widget.initialName != null) nameController.text = widget.initialName!;
+    if (widget.initialKcal != null) kcalController.text = widget.initialKcal!.round().toString();
+    if (widget.initialProteins != null) proteinsController.text = widget.initialProteins!.round().toString();
+    if (widget.initialCarbs != null) carbsController.text = widget.initialCarbs!.round().toString();
+    if (widget.initialFats != null) fatsController.text = widget.initialFats!.round().toString();
   }
 
-  /// Fonction pour ajouter un nouveau repas
   void _addMeal() async {
-    // Validation du formulaire
-    if (_formKey.currentState!.validate()) {
-      setState(() {
-        loading = true;
-      });
+    if (!_formKey.currentState!.validate()) return;
 
-      // Création de l'objet Meal avec les données du formulaire
-      final meal = Meal(
-        id: '',
-        name: nameController.text,
-        kcal: double.parse(kcalController.text),
-        proteins: double.parse(proteinsController.text),
-        carbs: double.parse(carbsController.text),
-        fats: double.parse(fatsController.text),
+    setState(() => loading = true);
+
+    final meal = Meal(
+      id: '',
+      name: nameController.text,
+      kcal: double.parse(kcalController.text),
+      proteins: double.parse(proteinsController.text),
+      carbs: double.parse(carbsController.text),
+      fats: double.parse(fatsController.text),
+    );
+
+    final addedMeal = await widget.api.addMeal(meal);
+
+    if (addedMeal != null) {
+      widget.onAdded();
+      Navigator.pop(context);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Repas ajouté avec succès'),
+          backgroundColor: AppColors.secondary,
+        ),
       );
-
-      // Appel à l'API pour ajouter le repas
-      final success = await widget.api.addMeal(meal);
-      setState(() {
-        loading = false;
-      });
-
-      // Gestion de la réponse
-      if (success == true) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Repas ajouté avec succès !'),
-            backgroundColor: Colors.green,
-          ),
-        );
-        widget.onAdded(); // Rafraîchir la liste des repas
-        Navigator.pop(context); // Retour à l'écran précédent
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Erreur lors de l\'ajout du repas'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Erreur lors de l’ajout'),
+          backgroundColor: AppColors.danger,
+        ),
+      );
     }
+
   }
 
-  /// Calcule automatiquement les calories basées sur les macros-nutriments
   void _calculateCalories() {
-    final proteins = double.tryParse(proteinsController.text) ?? 0;
-    final carbs = double.tryParse(carbsController.text) ?? 0;
-    final fats = double.tryParse(fatsController.text) ?? 0;
-
-    // Formule de calcul : 1g protéine = 4 kcal, 1g glucide = 4 kcal, 1g lipide = 9 kcal
-    final calculatedCalories = (proteins * 4) + (carbs * 4) + (fats * 9);
-
-    // Mise à jour du champ calories si le calcul est valide
-    if (calculatedCalories > 0) {
-      kcalController.text = calculatedCalories.round().toString();
-    }
+    final p = double.tryParse(proteinsController.text) ?? 0;
+    final c = double.tryParse(carbsController.text) ?? 0;
+    final f = double.tryParse(fatsController.text) ?? 0;
+    final kcal = (p * 4) + (c * 4) + (f * 9);
+    if (kcal > 0) kcalController.text = kcal.round().toString();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Color(0xFFF8F9FA),
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: Text(
+        title: const Text(
           'AJOUTER UN REPAS',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            color: Colors.white,
-            letterSpacing: 1.2,
-          ),
+          style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.2),
         ),
-        backgroundColor: Color(0xFF1A2980),
-        elevation: 0,
+        backgroundColor: AppColors.primary,
+        foregroundColor: Colors.white,
         centerTitle: true,
-        iconTheme: IconThemeData(color: Colors.white),
+        elevation: 0,
       ),
       body: SingleChildScrollView(
-        padding: EdgeInsets.all(24),
+        padding: const EdgeInsets.all(24),
         child: Form(
           key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // En-tête avec informations
-              Container(
-                padding: EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [Color(0xFF1A2980), Color(0xFF26D0CE)],
-                    begin: Alignment.centerLeft,
-                    end: Alignment.centerRight,
-                  ),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Row(
-                  children: [
-                    Icon(Icons.restaurant_menu, color: Colors.white, size: 40),
-                    SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Nouveau Repas',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 20,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          SizedBox(height: 4),
-                          Text(
-                            'Enregistrez vos repas avec les macros-nutriments',
-                            style: TextStyle(
-                              color: Colors.white70,
-                              fontSize: 14,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+
+            /// HEADER
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                gradient: const LinearGradient(
+                  colors: [AppColors.primary, AppColors.secondary],
                 ),
               ),
-
-              SizedBox(height: 32),
-
-              // Sélection du type de repas
-              Text(
-                'Type de repas',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: Color(0xFF1A2980),
-                ),
-              ),
-              SizedBox(height: 8),
-              Container(
-                height: 50,
-                child: ListView.builder(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: mealTypes.length,
-                  itemBuilder: (context, index) {
-                    final type = mealTypes[index];
-                    return GestureDetector(
-                      onTap: () {
-                        setState(() {
-                          selectedMealType = type;
-                        });
-                      },
-                      child: Container(
-                        margin: EdgeInsets.only(right: 8),
-                        padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                        decoration: BoxDecoration(
-                          color: selectedMealType == type
-                              ? Color(0xFFFF6B6B)
-                              : Colors.white,
-                          borderRadius: BorderRadius.circular(25),
-                          border: Border.all(
-                            color: selectedMealType == type
-                                ? Color(0xFFFF6B6B)
-                                : Colors.grey.shade300,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black12,
-                              blurRadius: 4,
-                              offset: Offset(0, 2),
-                            ),
-                          ],
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              _getMealTypeIcon(type),
-                              color: selectedMealType == type
-                                  ? Colors.white
-                                  : Color(0xFF1A2980),
-                              size: 16,
-                            ),
-                            SizedBox(width: 6),
-                            Text(
-                              type,
-                              style: TextStyle(
-                                color: selectedMealType == type
-                                    ? Colors.white
-                                    : Color(0xFF1A2980),
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-
-              SizedBox(height: 24),
-
-              // Champ Nom du repas
-              _buildFormField(
-                controller: nameController,
-                label: 'Nom du repas',
-                hintText: 'Ex: Salade César, Poulet Grillé...',
-                icon: Icons.restaurant,
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'Veuillez entrer un nom pour le repas';
-                  }
-                  return null;
-                },
-              ),
-
-              SizedBox(height: 20),
-
-              // Section Macros-nutriments
-              Text(
-                'MACROS-NUTRIMENTS',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: Color(0xFF1A2980),
-                ),
-              ),
-              SizedBox(height: 12),
-
-              // Champs pour les protéines, glucides et lipides
-              Row(
-                children: [
+              child: Row(
+                children: const [
+                  Icon(Icons.restaurant_menu, color: Colors.white, size: 36),
+                  SizedBox(width: 16),
                   Expanded(
-                    child: _buildMacroField(
-                      controller: proteinsController,
-                      label: 'Protéines (g)',
-                      color: Color(0xFFFF6B6B),
-                      icon: Icons.fitness_center,
-                    ),
-                  ),
-                  SizedBox(width: 12),
-                  Expanded(
-                    child: _buildMacroField(
-                      controller: carbsController,
-                      label: 'Glucides (g)',
-                      color: Color(0xFF4ECDC4),
-                      icon: Icons.eco,
-                    ),
-                  ),
-                  SizedBox(width: 12),
-                  Expanded(
-                    child: _buildMacroField(
-                      controller: fatsController,
-                      label: 'Lipides (g)',
-                      color: Color(0xFFFFD166),
-                      icon: Icons.water_drop,
+                    child: Text(
+                      'Enregistrez vos repas\net leurs macros-nutriments',
+                      style: TextStyle(color: Colors.white70),
                     ),
                   ),
                 ],
               ),
+            ),
 
-              SizedBox(height: 12),
+            const SizedBox(height: 32),
 
-              // Bouton pour calcul automatique des calories
-              Container(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  onPressed: _calculateCalories,
-                  icon: Icon(Icons.calculate, color: Color(0xFF1A2980)),
-                  label: Text(
-                    'Calculer les calories automatiquement',
-                    style: TextStyle(color: Color(0xFF1A2980)),
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    padding: EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    side: BorderSide(color: Color(0xFF1A2980)),
-                  ),
-                ),
-              ),
+            /// TYPE REPAS
+            const Text('Type de repas',
+                style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.primary)),
+            const SizedBox(height: 8),
 
-              SizedBox(height: 20),
-
-              // Champ Calories
-              _buildFormField(
-                controller: kcalController,
-                label: 'Calories (kcal)',
-                hintText: 'Ex: 350',
-                icon: Icons.local_fire_department,
-                keyboardType: TextInputType.number,
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'Veuillez entrer le nombre de calories';
-                  }
-                  if (double.tryParse(value) == null) {
-                    return 'Veuillez entrer un nombre valide';
-                  }
-                  return null;
-                },
-              ),
-
-              SizedBox(height: 40),
-
-              // Bouton principal d'ajout
-              Container(
-                width: double.infinity,
-                height: 56,
-                child: ElevatedButton(
-                  onPressed: loading ? null : _addMeal,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Color(0xFFFF6B6B),
-                    foregroundColor: Colors.white,
-                    elevation: 8,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    shadowColor: Color(0xFFFF6B6B).withOpacity(0.3),
-                  ),
-                  child: loading
-                      ? SizedBox(
-                    height: 20,
-                    width: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                    ),
-                  )
-                      : Text(
-                    'AJOUTER LE REPAS',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 1.2,
-                    ),
-                  ),
-                ),
-              ),
-
-              SizedBox(height: 20),
-
-              // Section des suggestions rapides
-              Container(
-                padding: EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.blue.shade50,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.blue.shade100),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(Icons.lightbulb_outline, color: Colors.blue),
-                        SizedBox(width: 8),
-                        Text(
-                          'Suggestions Healthy',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF1A2980),
-                          ),
+            SizedBox(
+              height: 44,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                children: mealTypes.map((type) {
+                  final selected = selectedMealType == type;
+                  return GestureDetector(
+                    onTap: () => setState(() => selectedMealType = type),
+                    child: Container(
+                      margin: const EdgeInsets.only(right: 8),
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      decoration: BoxDecoration(
+                        color: selected ? AppColors.primary : Colors.white,
+                        borderRadius: BorderRadius.circular(24),
+                        border: Border.all(color: AppColors.primary),
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        type,
+                        style: TextStyle(
+                          color: selected ? Colors.white : AppColors.primary,
+                          fontWeight: FontWeight.w500,
                         ),
-                      ],
+                      ),
                     ),
-                    SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        _buildQuickSuggestion('Salade Verte', 180, 15, 10, 8),
-                        _buildQuickSuggestion('Poulet Grillé', 250, 30, 5, 12),
-                        _buildQuickSuggestion('Omelette 2 œufs', 200, 18, 2, 14),
-                        _buildQuickSuggestion('Smoothie Vert', 220, 15, 25, 6),
-                        _buildQuickSuggestion('Saumon Vapeur', 300, 25, 0, 22),
-                        _buildQuickSuggestion('Quinoa Légumes', 280, 12, 40, 8),
-                      ],
-                    ),
-                  ],
+                  );
+                }).toList(),
+              ),
+            ),
+
+            const SizedBox(height: 24),
+
+            _buildField(
+              label: 'Nom du repas',
+              controller: nameController,
+              icon: Icons.restaurant,
+              validator: (v) => v == null || v.isEmpty ? 'Champ requis' : null,
+            ),
+
+            const SizedBox(height: 24),
+
+            const Text('Macros-nutriments',
+                style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.primary)),
+
+            const SizedBox(height: 12),
+
+            Row(children: [
+              Expanded(child: _buildMacroField(proteinsController, 'Protéines', AppColors.primary)),
+              const SizedBox(width: 12),
+              Expanded(child: _buildMacroField(carbsController, 'Glucides', AppColors.secondary)),
+              const SizedBox(width: 12),
+              Expanded(child: _buildMacroField(fatsController, 'Lipides', AppColors.accent)),
+            ]),
+
+            const SizedBox(height: 12),
+
+            OutlinedButton.icon(
+              onPressed: _calculateCalories,
+              icon: const Icon(Icons.calculate, color: AppColors.primary),
+              label: const Text('Calculer les calories', style: TextStyle(color: AppColors.primary)),
+              style: OutlinedButton.styleFrom(
+                side: const BorderSide(color: AppColors.primary),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+            ),
+
+            const SizedBox(height: 20),
+
+            _buildField(
+              label: 'Calories (kcal)',
+              controller: kcalController,
+              icon: Icons.local_fire_department,
+              keyboardType: TextInputType.number,
+              validator: (v) => v == null || double.tryParse(v) == null ? 'Nombre invalide' : null,
+            ),
+
+            const SizedBox(height: 32),
+
+            SizedBox(
+              width: double.infinity,
+              height: 56,
+              child: ElevatedButton(
+                onPressed: loading ? null : _addMeal,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                child: loading
+                    ? const CircularProgressIndicator(color: Colors.white)
+                    : const Text(
+                  'AJOUTER LE REPAS',
+                  style: TextStyle(fontWeight: FontWeight.bold),
                 ),
               ),
-            ],
-          ),
+            ),
+          ]),
         ),
       ),
     );
   }
 
-  /// Construit un champ de formulaire standard
-  Widget _buildFormField({
-    required TextEditingController controller,
+  Widget _buildField({
     required String label,
-    required String hintText,
+    required TextEditingController controller,
     required IconData icon,
     TextInputType keyboardType = TextInputType.text,
-    int maxLines = 1,
     String? Function(String?)? validator,
   }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-            color: Color(0xFF1A2980),
-          ),
-        ),
-        SizedBox(height: 8),
-        Container(
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(12),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black12,
-                blurRadius: 8,
-                offset: Offset(0, 4),
-              ),
-            ],
-          ),
-          child: TextFormField(
-            controller: controller,
-            keyboardType: keyboardType,
-            maxLines: maxLines,
-            validator: validator,
-            decoration: InputDecoration(
-              hintText: hintText,
-              prefixIcon: Icon(icon, color: Color(0xFF1A2980)),
-              border: InputBorder.none,
-              contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-            ),
-            style: TextStyle(fontSize: 16),
-          ),
-        ),
-      ],
-    );
-  }
-
-  /// Construit un champ spécialisé pour les macros-nutriments
-  Widget _buildMacroField({
-    required TextEditingController controller,
-    required String label,
-    required Color color,
-    required IconData icon,
-  }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            color: Color(0xFF1A2980),
-          ),
-        ),
-        SizedBox(height: 8),
-        Container(
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(12),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black12,
-                blurRadius: 4,
-                offset: Offset(0, 2),
-              ),
-            ],
-          ),
-          child: TextFormField(
-            controller: controller,
-            keyboardType: TextInputType.number,
-            decoration: InputDecoration(
-              hintText: '0',
-              prefixIcon: Icon(icon, color: color, size: 20),
-              border: InputBorder.none,
-              contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-            ),
-            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-          ),
-        ),
-      ],
-    );
-  }
-
-  /// Construit un bouton de suggestion rapide
-  Widget _buildQuickSuggestion(String name, int kcal, int proteins, int carbs, int fats) {
-    return GestureDetector(
-      onTap: () {
-        // Pré-remplir automatiquement tous les champs avec les valeurs de la suggestion
-        nameController.text = name;
-        kcalController.text = kcal.toString();
-        proteinsController.text = proteins.toString();
-        carbsController.text = carbs.toString();
-        fatsController.text = fats.toString();
-      },
-      child: Container(
-        padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: Colors.blue.shade200),
-        ),
-        child: Column(
-          children: [
-            Text(
-              name,
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF1A2980)),
-            ),
-            SizedBox(height: 2),
-            Text(
-              '$kcal kcal',
-              style: TextStyle(fontSize: 10, color: Colors.grey.shade600),
-            ),
-            SizedBox(height: 2),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                _buildMiniMacroChip('P', proteins, Color(0xFFFF6B6B)),
-                _buildMiniMacroChip('G', carbs, Color(0xFF4ECDC4)),
-                _buildMiniMacroChip('L', fats, Color(0xFFFFD166)),
-              ],
-            ),
-          ],
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(label, style: const TextStyle(color: AppColors.primary)),
+      const SizedBox(height: 6),
+      TextFormField(
+        controller: controller,
+        keyboardType: keyboardType,
+        validator: validator,
+        decoration: InputDecoration(
+          prefixIcon: Icon(icon, color: AppColors.primary),
+          filled: true,
+          fillColor: Colors.white,
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
         ),
       ),
-    );
+    ]);
   }
 
-  /// Construit un petit indicateur de macro-nutriment
-  Widget _buildMiniMacroChip(String label, int value, Color color) {
-    return Container(
-      margin: EdgeInsets.symmetric(horizontal: 1),
-      child: Text(
-        '$label$value',
-        style: TextStyle(
-          fontSize: 8,
-          color: color,
-          fontWeight: FontWeight.bold,
+  Widget _buildMacroField(TextEditingController c, String label, Color color) {
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(label, style: const TextStyle(fontSize: 12)),
+      const SizedBox(height: 4),
+      TextFormField(
+        controller: c,
+        keyboardType: TextInputType.number,
+        decoration: InputDecoration(
+          filled: true,
+          fillColor: Colors.white,
+          prefixIcon: Icon(Icons.circle, color: color, size: 14),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
         ),
       ),
-    );
-  }
-
-  /// Retourne l'icône appropriée selon le type de repas
-  IconData _getMealTypeIcon(String type) {
-    switch (type) {
-      case 'Petit-déjeuner':
-        return Icons.breakfast_dining;
-      case 'Déjeuner':
-        return Icons.lunch_dining;
-      case 'Dîner':
-        return Icons.dinner_dining;
-      case 'Collation':
-        return Icons.coffee;
-      default:
-        return Icons.restaurant;
-    }
+    ]);
   }
 }
