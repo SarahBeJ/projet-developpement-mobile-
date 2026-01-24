@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import '../services/api_service.dart';
-import '../models/meal.dart';
 import 'add_meal_screen.dart';
 import '../theme/app_colors.dart';
+import '../models/meal.dart';
 
 class MealsScreen extends StatefulWidget {
   final ApiService api;
-  final String role; // <-- rôle de l'utilisateur
+  final String role;
 
   const MealsScreen({required this.api, required this.role, super.key});
 
@@ -17,7 +17,10 @@ class MealsScreen extends StatefulWidget {
 class _MealsScreenState extends State<MealsScreen> {
   List<Meal> meals = [];
   bool loading = true;
-  double totalCalories = 0;
+  double totalKcal = 0;
+  double totalProteins = 0;
+  double totalCarbs = 0;
+  double totalFats = 0;
 
   @override
   void initState() {
@@ -29,21 +32,52 @@ class _MealsScreenState extends State<MealsScreen> {
     final list = await widget.api.getMeals();
     setState(() {
       meals = list;
-      totalCalories = list.fold(0, (sum, meal) => sum + meal.kcal);
+      totalKcal = 0;
+      totalProteins = 0;
+      totalCarbs = 0;
+      totalFats = 0;
+
+      for (var m in list) {
+        totalKcal += m.kcal;
+        totalProteins += m.proteins;
+        totalCarbs += m.carbs;
+        totalFats += m.fats;
+      }
       loading = false;
     });
   }
 
   void _deleteMeal(String mealId) async {
-    final success = await widget.api.deleteMeal(mealId);
-    if (success) {
-      fetchMeals();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('Repas supprimé avec succès'),
-          backgroundColor: AppColors.secondary,
-        ),
-      );
+    bool confirm = await showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Supprimer ce repas ?'),
+        content: const Text('Cette action est irréversible.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('ANNULER'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('SUPPRIMER', style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    ) ?? false;
+
+    if (confirm) {
+      final success = await widget.api.deleteMeal(mealId);
+      if (success) {
+        fetchMeals();
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+                content: Text('Repas supprimé avec succès'),
+                backgroundColor: AppColors.secondary),
+          );
+        }
+      }
     }
   }
 
@@ -52,317 +86,177 @@ class _MealsScreenState extends State<MealsScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text(
-          'MES REPAS',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            letterSpacing: 1.2,
-          ),
-        ),
+        title: const Text('MES REPAS',
+            style: TextStyle(fontWeight: FontWeight.bold)),
         centerTitle: true,
         backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
-        elevation: 0,
       ),
+
+      floatingActionButtonLocation: FloatingActionButtonLocation.startFloat,
+
       body: Column(
         children: [
-          /// HEADER CALORIES
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(20),
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  AppColors.primary,
-                  AppColors.secondary,
-                ],
-              ),
-            ),
-            child: Column(
-              children: [
-                const Text(
-                  'Total Calories Aujourd’hui',
-                  style: TextStyle(
-                    color: Colors.white70,
-                    fontSize: 16,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  '${totalCalories.round()} kcal',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 32,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                LinearProgressIndicator(
-                  value: totalCalories / 2000,
-                  backgroundColor: Colors.white24,
-                  valueColor:
-                  const AlwaysStoppedAnimation(AppColors.accent),
-                  minHeight: 6,
-                ),
-                const SizedBox(height: 6),
-                const Text(
-                  'Objectif : 2000 kcal',
-                  style: TextStyle(
-                    color: Colors.white70,
-                    fontSize: 12,
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          /// SUGGESTIONS
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: const [
-                Text(
-                  'SUGGESTIONS HEALTHY',
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.primary,
-                    fontSize: 16,
-                  ),
-                ),
-                Icon(
-                  Icons.local_fire_department,
-                  color: AppColors.accent,
-                ),
-              ],
-            ),
-          ),
-
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
-              children: [
-                _buildHealthyMealSuggestion(
-                    'Salade César Light', 320, Icons.eco, AppColors.secondary),
-                const SizedBox(width: 12),
-                _buildHealthyMealSuggestion(
-                    'Poulet & Légumes', 450, Icons.restaurant, AppColors.primary),
-                const SizedBox(width: 12),
-                _buildHealthyMealSuggestion(
-                    'Smoothie Protéiné', 280, Icons.local_drink, AppColors.accent),
-              ],
-            ),
-          ),
-
-          /// TITRE LISTE
+          _buildHeaderStats(),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
-                  'MES REPAS',
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.primary,
-                    fontSize: 16,
-                  ),
-                ),
-                Text(
-                  '${meals.length} repas',
-                  style: const TextStyle(color: AppColors.textLight),
-                ),
+                const Text('HISTORIQUE DES REPAS',
+                    style: TextStyle(
+                        fontWeight: FontWeight.bold, color: AppColors.primary)),
+                Text('${meals.length} entrées',
+                    style: const TextStyle(color: AppColors.textLight)),
               ],
             ),
           ),
-
-          /// LISTE
           Expanded(
             child: loading
-                ? const Center(
-              child: CircularProgressIndicator(
-                color: AppColors.primary,
-              ),
-            )
+                ? const Center(child: CircularProgressIndicator())
                 : meals.isEmpty
-                ? const Center(
-              child: Text(
-                'Aucun repas enregistré',
-                style: TextStyle(color: AppColors.textLight),
-              ),
-            )
+                ? const Center(child: Text('Aucun repas enregistré'))
                 : ListView.builder(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.only(left: 16, right: 16, bottom: 80),
               itemCount: meals.length,
-              itemBuilder: (context, index) {
-                return _buildMealCard(meals[index], index);
-              },
+              itemBuilder: (context, index) =>
+                  _buildMealCard(meals[index]),
             ),
           ),
         ],
       ),
 
-      /// FAB uniquement pour les coachs
+      // --- LOGIQUE CONDITIONNELLE POUR LE BOUTON D'AJOUT ---
       floatingActionButton: widget.role == 'coach'
           ? FloatingActionButton(
         backgroundColor: AppColors.primary,
-        onPressed: () {
-          Navigator.push(
+        onPressed: () => Navigator.push(
             context,
             MaterialPageRoute(
-              builder: (_) => AddMealScreen(
-                api: widget.api,
-                onAdded: fetchMeals,
-              ),
-            ),
-          );
-        },
+                builder: (_) => AddMealScreen(
+                    api: widget.api, onAdded: fetchMeals))),
         child: const Icon(Icons.add, color: Colors.white),
       )
-          : null,
+          : null, // Si pas coach, on ne renvoie rien (le bouton disparaît)
     );
   }
 
-  /// ---------- WIDGETS ----------
+  Widget _buildHeaderStats() {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: const BoxDecoration(
+        color: AppColors.primary,
+        borderRadius: BorderRadius.only(
+            bottomLeft: Radius.circular(30), bottomRight: Radius.circular(30)),
+      ),
+      child: Column(
+        children: [
+          const Text('Total aujourd’hui',
+              style: TextStyle(color: Colors.white70)),
+          Text('${totalKcal.round()} kcal',
+              style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 32,
+                  fontWeight: FontWeight.bold)),
+          const SizedBox(height: 15),
 
-  Widget _buildHealthyMealSuggestion(
-      String name, int kcal, IconData icon, Color color) {
-    return GestureDetector(
-      onTap: widget.role == 'coach'
-          ? () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => AddMealScreen(
-              api: widget.api,
-              onAdded: fetchMeals,
-              initialName: name,
-              initialKcal: kcal.toDouble(),
-            ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            children: [
+              _macroSmallInfo('Prot.', totalProteins, Colors.orangeAccent),
+              _macroSmallInfo('Gluc.', totalCarbs, Colors.lightBlueAccent),
+              _macroSmallInfo('Lip.', totalFats, Colors.pinkAccent),
+            ],
           ),
-        );
-      }
-          : null,
-      child: Container(
-        width: 140,
+          const SizedBox(height: 15),
+          LinearProgressIndicator(
+            value: totalKcal > 0 ? totalKcal / 2000 : 0,
+            backgroundColor: Colors.white12,
+            valueColor: const AlwaysStoppedAnimation(AppColors.accent),
+            minHeight: 8,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _macroSmallInfo(String label, double value, Color color) {
+    return Column(
+      children: [
+        Text('${value.round()}g',
+            style: const TextStyle(
+                color: Colors.white, fontWeight: FontWeight.bold)),
+        Text(label,
+            style: TextStyle(
+                color: color, fontSize: 12, fontWeight: FontWeight.bold)),
+      ],
+    );
+  }
+
+  Widget _buildMealCard(Meal meal) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+      child: Padding(
         padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: color.withOpacity(0.08),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: color.withOpacity(0.3)),
-        ),
-        child: Column(
+        child: Row(
           children: [
-            CircleAvatar(
-              backgroundColor: color,
-              child: Icon(icon, color: Colors.white),
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                  color: AppColors.primary.withOpacity(0.1),
+                  shape: BoxShape.circle),
+              child: Icon(_getMealIcon(meal.name), color: AppColors.primary),
             ),
-            const SizedBox(height: 8),
-            Text(
-              name,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontWeight: FontWeight.w600,
-                color: AppColors.textDark,
-                fontSize: 12,
+            const SizedBox(width: 15),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(meal.name,
+                      style: const TextStyle(
+                          fontWeight: FontWeight.bold, fontSize: 16)),
+                  const SizedBox(height: 4),
+                  Wrap(
+                    spacing: 5,
+                    children: [
+                      _macroBadge('${meal.kcal.round()} kcal', AppColors.accent),
+                      _macroBadge('P: ${meal.proteins.round()}g', Colors.orange),
+                      _macroBadge('G: ${meal.carbs.round()}g', Colors.blue),
+                    ],
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 4),
-            Text(
-              '$kcal kcal',
-              style: const TextStyle(
-                fontSize: 11,
-                color: AppColors.textLight,
+            // On peut aussi restreindre la suppression au coach ici
+            if (widget.role == 'coach')
+              IconButton(
+                icon: const Icon(Icons.delete_outline, color: AppColors.danger),
+                onPressed: () => _deleteMeal(meal.id),
               ),
-            ),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildMealCard(Meal meal, int index) {
-    final color = _mealColors[index % _mealColors.length];
-
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      child: Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(16),
-          gradient: LinearGradient(
-            colors: [color, color.withOpacity(0.7)],
-          ),
-        ),
-        child: ListTile(
-          contentPadding: const EdgeInsets.all(16),
-          leading: CircleAvatar(
-            backgroundColor: Colors.white24,
-            child: Icon(_getMealIcon(meal.name), color: Colors.white),
-          ),
-          title: Text(
-            meal.name,
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          subtitle: Text(
-            '${meal.kcal} kcal',
-            style: const TextStyle(color: Colors.white70),
-          ),
-          trailing: widget.role == 'coach'
-              ? IconButton(
-            icon: const Icon(Icons.delete, color: Colors.white),
-            onPressed: () => _showDeleteDialog(meal),
-          )
-              : null,
-        ),
-      ),
+  Widget _macroBadge(String text, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+          color: color.withOpacity(0.1),
+          borderRadius: BorderRadius.circular(5)),
+      child: Text(text,
+          style: TextStyle(
+              color: color, fontSize: 10, fontWeight: FontWeight.bold)),
     );
   }
-
-  void _showDeleteDialog(Meal meal) {
-    showDialog(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('Supprimer le repas'),
-        content: Text('Supprimer "${meal.name}" ?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Annuler'),
-          ),
-          TextButton(
-            onPressed: () {
-              Navigator.pop(context);
-              _deleteMeal(meal.id);
-            },
-            child: const Text(
-              'Supprimer',
-              style: TextStyle(color: AppColors.danger),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// ---------- HELPERS ----------
-
-  final List<Color> _mealColors = const [
-    AppColors.primary,
-    AppColors.secondary,
-    AppColors.accent,
-  ];
 
   IconData _getMealIcon(String name) {
     final n = name.toLowerCase();
-    if (n.contains('salade')) return Icons.eco;
     if (n.contains('poulet') || n.contains('viande')) return Icons.restaurant;
-    if (n.contains('smoothie')) return Icons.local_drink;
-    if (n.contains('oeuf')) return Icons.breakfast_dining;
-    return Icons.restaurant_menu;
+    if (n.contains('œuf') || n.contains('petit')) return Icons.breakfast_dining;
+    if (n.contains('salade')) return Icons.eco;
+    return Icons.lunch_dining;
   }
 }

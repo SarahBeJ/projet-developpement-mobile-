@@ -2,7 +2,7 @@ class User {
   final String id;
   final String email;
   final String name;
-  final String role; // <- rôle ajouté
+  final String role;
 
   User({
     required this.id,
@@ -12,11 +12,18 @@ class User {
   });
 
   factory User.fromJson(Map<String, dynamic> json) {
-    return User(
-      id: json['id'],
-      email: json['email'],
-      name: json['name'],
-      role: json['role'] // valeur par défaut si non fournie
-    );
+    try {
+      return User(
+        // On convertit en String et si c'est null, on met une valeur par défaut
+        id: (json['id'] ?? '').toString(),
+        email: (json['email'] ?? '').toString(),
+        name: (json['name'] ?? '').toString(),
+        role: (json['role'] ?? 'user').toString(),
+      );
+    } catch (e) {
+      print("Erreur lors du parsing JSON: $e");
+      // Retourne un utilisateur vide pour éviter le crash de l'app
+      return User(id: '', email: '', name: 'Erreur', role: 'user');
+    }
   }
 }

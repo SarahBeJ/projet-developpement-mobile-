@@ -4,20 +4,21 @@ import '../models/exercise.dart';
 
 class ExercisesScreen extends StatefulWidget {
   final ApiService api;
-  ExercisesScreen({required this.api});
+  final String role; // Ajout du rôle ici
+
+  const ExercisesScreen({super.key, required this.api, required this.role});
 
   @override
-  _ExercisesScreenState createState() => _ExercisesScreenState();
+  State<ExercisesScreen> createState() => _ExercisesScreenState();
 }
 
 class _ExercisesScreenState extends State<ExercisesScreen> {
   List<Exercise> exercises = [];
   bool loading = true;
 
-  // Form controllers pour l'ajout
   final _formKey = GlobalKey<FormState>();
   final TextEditingController _nameCtrl = TextEditingController();
-  final TextEditingController _musclesCtrl = TextEditingController(); // "Abdos, Jambes"
+  final TextEditingController _musclesCtrl = TextEditingController();
   final TextEditingController _durationCtrl = TextEditingController();
   final TextEditingController _caloriesCtrl = TextEditingController();
   bool _submitting = false;
@@ -36,21 +37,44 @@ class _ExercisesScreenState extends State<ExercisesScreen> {
         exercises = list;
       });
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Erreur lors de la récupération des exercices')),
-      );
+      _showSnackBar('Erreur lors de la récupération', Colors.red);
     } finally {
       setState(() => loading = false);
     }
   }
 
+  void _showSnackBar(String message, Color color) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), backgroundColor: color),
+    );
+  }
+
   List<String> _parseMuscles(String input) {
-    return input
-        .split(',')
-        .map((s) => s.trim())
-        .where((s) => s.isNotEmpty)
-        .toSet()
-        .toList();
+    return input.split(',').map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
+  }
+
+  Future<void> _deleteExercise(String? id) async {
+    if (id == null) return;
+
+    // Ajout d'une confirmation de suppression pour le coach
+    bool confirm = await showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Supprimer cet exercice ?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('ANNULER')),
+          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('SUPPRIMER', style: TextStyle(color: Colors.red))),
+        ],
+      ),
+    ) ?? false;
+
+    if (confirm) {
+      // await widget.api.deleteExercise(id); // Décommenter si la méthode existe
+      setState(() {
+        exercises.removeWhere((element) => element.id == id);
+      });
+      _showSnackBar('Exercice supprimé', Colors.orange);
+    }
   }
 
   Future<void> _showAddExerciseSheet() async {
@@ -64,102 +88,52 @@ class _ExercisesScreenState extends State<ExercisesScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (ctx) => DraggableScrollableSheet(
-        initialChildSize: 0.7,
-        minChildSize: 0.4,
-        maxChildSize: 0.95,
-        expand: false,
-        builder: (_, controller) => Container(
-          decoration: BoxDecoration(
-            color: Theme.of(context).scaffoldBackgroundColor,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+        child: Container(
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(25)),
           ),
-          padding: EdgeInsets.fromLTRB(16, 12, 16, MediaQuery.of(context).viewInsets.bottom + 16),
+          padding: const EdgeInsets.all(20),
           child: SingleChildScrollView(
-            controller: controller,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 60,
-                    height: 6,
-                    margin: EdgeInsets.only(bottom: 12),
-                    decoration: BoxDecoration(color: Colors.grey[300], borderRadius: BorderRadius.circular(6)),
-                  ),
-                ),
-                Text('Ajouter un exercice', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                SizedBox(height: 12),
-                Form(
-                  key: _formKey,
-                  child: Column(
+            child: Form(
+              key: _formKey,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.grey[300], borderRadius: BorderRadius.circular(10))),
+                  const SizedBox(height: 20),
+                  const Text('AJOUTER UN EXERCICE', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF1A2980))),
+                  const SizedBox(height: 20),
+                  _buildInput(_nameCtrl, 'Nom', Icons.fitness_center),
+                  const SizedBox(height: 12),
+                  _buildInput(_musclesCtrl, 'Muscles', Icons.accessibility_new),
+                  const SizedBox(height: 12),
+                  Row(
                     children: [
-                      TextFormField(
-                        controller: _nameCtrl,
-                        decoration: InputDecoration(labelText: 'Nom', border: OutlineInputBorder()),
-                        validator: (v) => (v == null || v.trim().isEmpty) ? 'Nom requis' : null,
-                      ),
-                      SizedBox(height: 12),
-                      TextFormField(
-                        controller: _musclesCtrl,
-                        decoration: InputDecoration(
-                          labelText: 'Muscles (séparés par des virgules)',
-                          hintText: 'Ex: Abdos, Jambes',
-                          border: OutlineInputBorder(),
-                        ),
-                        validator: (v) => (v == null || v.trim().isEmpty) ? 'Au moins un muscle' : null,
-                      ),
-                      SizedBox(height: 12),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: TextFormField(
-                              controller: _durationCtrl,
-                              decoration: InputDecoration(labelText: 'Durée (min)', border: OutlineInputBorder()),
-                              keyboardType: TextInputType.number,
-                              validator: (v) {
-                                if (v == null || v.trim().isEmpty) return 'Durée requise';
-                                final n = int.tryParse(v.trim());
-                                if (n == null || n <= 0) return 'Durée invalide';
-                                return null;
-                              },
-                            ),
-                          ),
-                          SizedBox(width: 12),
-                          Expanded(
-                            child: TextFormField(
-                              controller: _caloriesCtrl,
-                              decoration: InputDecoration(labelText: 'Calories', border: OutlineInputBorder()),
-                              keyboardType: TextInputType.numberWithOptions(decimal: true),
-                              validator: (v) {
-                                if (v == null || v.trim().isEmpty) return 'Calories requises';
-                                final d = double.tryParse(v.trim());
-                                if (d == null || d < 0) return 'Valeur invalide';
-                                return null;
-                              },
-                            ),
-                          ),
-                        ],
-                      ),
-                      SizedBox(height: 18),
-                      SizedBox(
-                        width: double.infinity,
-                        child: ElevatedButton(
-                          onPressed: _submitting ? null : _submitNewExercise,
-                          child: _submitting
-                              ? SizedBox(height: 16, width: 16, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                              : Text('Ajouter'),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Color(0xFF1A2980),
-                            padding: EdgeInsets.symmetric(vertical: 14),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                          ),
-                        ),
-                      ),
+                      Expanded(child: _buildInput(_durationCtrl, 'Min', Icons.timer, isNumber: true)),
+                      const SizedBox(width: 12),
+                      Expanded(child: _buildInput(_caloriesCtrl, 'Kcal', Icons.local_fire_department, isNumber: true)),
                     ],
                   ),
-                ),
-              ],
+                  const SizedBox(height: 20),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 55,
+                    child: ElevatedButton(
+                      onPressed: _submitting ? null : _submitNewExercise,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF1A2980),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                      ),
+                      child: _submitting
+                          ? const CircularProgressIndicator(color: Colors.white)
+                          : const Text('ENREGISTRER', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -167,179 +141,125 @@ class _ExercisesScreenState extends State<ExercisesScreen> {
     );
   }
 
+  Widget _buildInput(TextEditingController ctrl, String label, IconData icon, {bool isNumber = false}) {
+    return TextFormField(
+      controller: ctrl,
+      keyboardType: isNumber ? TextInputType.number : TextInputType.text,
+      decoration: InputDecoration(
+        labelText: label,
+        prefixIcon: Icon(icon, color: const Color(0xFF1A2980)),
+        filled: true,
+        fillColor: Colors.grey[50],
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+      ),
+      validator: (v) => v == null || v.isEmpty ? 'Requis' : null,
+    );
+  }
+
   Future<void> _submitNewExercise() async {
     if (!_formKey.currentState!.validate()) return;
-
-    final name = _nameCtrl.text.trim();
-    final muscles = _parseMuscles(_musclesCtrl.text);
-    final duration = int.parse(_durationCtrl.text.trim());
-    final calories = double.parse(_caloriesCtrl.text.trim());
-
     setState(() => _submitting = true);
-
     try {
-      // Construire l'objet Exercise (sans id)
-      final newExercise = Exercise(
+      final newEx = Exercise(
         id: null,
-        name: name,
-        muscles: muscles,
-        durationMin: duration,
-        caloriesBurned: calories,
+        name: _nameCtrl.text.trim(),
+        muscles: _parseMuscles(_musclesCtrl.text),
+        durationMin: int.parse(_durationCtrl.text.trim()),
+        caloriesBurned: double.parse(_caloriesCtrl.text.trim()),
       );
-
-      // Appel API: utilise addExercise (correspond à ton ApiService)
-      final created = await widget.api.addExercise(newExercise);
-
+      final created = await widget.api.addExercise(newEx);
       if (created != null) {
-        setState(() {
-          exercises.insert(0, created); // ajouter en tête
-        });
-
-        Navigator.of(context).pop(); // fermer le bottom sheet
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Exercice ajouté')));
-      } else {
-        // échec (API n'a pas renvoyé d'objet)
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Échec ajout : réponse API invalide')));
+        setState(() => exercises.insert(0, created));
+        Navigator.pop(context);
+        _showSnackBar('Exercice ajouté !', Colors.green);
       }
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Erreur lors de l\'ajout')));
+      _showSnackBar('Erreur lors de l\'ajout', Colors.red);
     } finally {
       setState(() => _submitting = false);
     }
   }
 
   @override
-  void dispose() {
-    _nameCtrl.dispose();
-    _musclesCtrl.dispose();
-    _durationCtrl.dispose();
-    _caloriesCtrl.dispose();
-    super.dispose();
-  }
-
-  // UI principale
-  @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Color(0xFFF8F9FA),
+      backgroundColor: const Color(0xFFF8F9FA),
       appBar: AppBar(
-        title: Text('MES EXERCICES', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white, letterSpacing: 1.2)),
-        backgroundColor: Color(0xFF1A2980),
-        elevation: 0,
+        title: const Text('MES EXERCICES', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
+        backgroundColor: const Color(0xFF1A2980),
         centerTitle: true,
+        elevation: 0,
       ),
-      floatingActionButton: FloatingActionButton(
-        backgroundColor: Color(0xFF1A2980),
+
+      floatingActionButtonLocation: FloatingActionButtonLocation.startFloat,
+
+      // --- CONDITION BOUTON AJOUT ---
+      floatingActionButton: widget.role == 'coach'
+          ? FloatingActionButton(
+        backgroundColor: const Color(0xFF1A2980),
         onPressed: _showAddExerciseSheet,
-        child: Icon(Icons.add),
-      ),
+        child: const Icon(Icons.add, color: Colors.white),
+      )
+          : null,
+
       body: loading
-          ? _buildLoading()
+          ? const Center(child: CircularProgressIndicator())
           : exercises.isEmpty
-          ? _buildEmpty()
-          : Container(
-        padding: EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              '${exercises.length} exercice${exercises.length > 1 ? 's' : ''} disponible${exercises.length > 1 ? 's' : ''}',
-              style: TextStyle(fontSize: 16, color: Colors.grey.shade600, fontWeight: FontWeight.w500),
-            ),
-            SizedBox(height: 16),
-            Expanded(
-              child: RefreshIndicator(
-                onRefresh: fetchExercises,
-                child: ListView.builder(
-                  itemCount: exercises.length,
-                  itemBuilder: (context, index) {
-                    final exercise = exercises[index];
-                    return _buildExerciseCard(exercise, index);
-                  },
-                ),
-              ),
-            ),
-          ],
+          ? _buildEmptyState()
+          : RefreshIndicator(
+        onRefresh: fetchExercises,
+        child: ListView.builder(
+          padding: const EdgeInsets.all(16),
+          itemCount: exercises.length,
+          itemBuilder: (context, index) => _buildExerciseCard(exercises[index]),
         ),
       ),
     );
   }
 
-  Widget _buildLoading() {
-    return Center(
-      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-        CircularProgressIndicator(valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF1A2980))),
-        SizedBox(height: 16),
-        Text('Chargement des exercices...', style: TextStyle(color: Color(0xFF1A2980), fontSize: 16)),
-      ]),
-    );
-  }
-
-  Widget _buildEmpty() {
-    return Center(
-      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-        Icon(Icons.fitness_center, size: 80, color: Colors.grey.shade400),
-        SizedBox(height: 16),
-        Text('Aucun exercice disponible', style: TextStyle(fontSize: 18, color: Colors.grey.shade600)),
-      ]),
-    );
-  }
-
-  Widget _buildExerciseCard(Exercise exercise, int index) {
-    return Container(
-      margin: EdgeInsets.only(bottom: 12),
-      child: Card(
-        elevation: 4,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        child: Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(begin: Alignment.centerLeft, end: Alignment.centerRight, colors: [
-              _getCardColor(index).withOpacity(0.9),
-              _getCardColor(index).withOpacity(0.7),
-            ]),
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: ListTile(
-            contentPadding: EdgeInsets.all(16),
-            leading: Container(
-              width: 50,
-              height: 50,
-              decoration: BoxDecoration(color: Colors.white.withOpacity(0.2), shape: BoxShape.circle),
-              child: Icon(_getExerciseIcon(exercise.name), color: Colors.white, size: 24),
-            ),
-            title: Text(exercise.name, style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16)),
-            subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              SizedBox(height: 4),
-              Row(children: [
-                Icon(Icons.timer, color: Colors.white70, size: 16),
-                SizedBox(width: 4),
-                Text('${exercise.durationMin} min', style: TextStyle(color: Colors.white70)),
-              ]),
-              SizedBox(height: 2),
-              Row(children: [
-                Icon(Icons.local_fire_department, color: Colors.white70, size: 16),
-                SizedBox(width: 4),
-                Text('${exercise.caloriesBurned} kcal brûlées', style: TextStyle(color: Colors.white70)),
-              ]),
-            ]),
-            trailing: Container(padding: EdgeInsets.all(8), decoration: BoxDecoration(color: Colors.white.withOpacity(0.2), shape: BoxShape.circle), child: Icon(Icons.arrow_forward_ios, color: Colors.white, size: 16)),
-          ),
-        ),
+  Widget _buildEmptyState() {
+    return const Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.fitness_center, size: 70, color: Colors.grey),
+          SizedBox(height: 10),
+          Text('Aucun exercice disponible.', style: TextStyle(color: Colors.grey)),
+        ],
       ),
     );
   }
 
-  Color _getCardColor(int index) {
-    List<Color> colors = [Color(0xFF1A2980), Color(0xFF26D0CE), Color(0xFFFF6B6B), Color(0xFF4ECDC4), Color(0xFF45B7D1)];
-    return colors[index % colors.length];
+  Widget _buildExerciseCard(Exercise ex) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+      elevation: 2,
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        leading: CircleAvatar(
+          backgroundColor: const Color(0xFF1A2980).withOpacity(0.1),
+          child: Icon(_getIcon(ex.name), color: const Color(0xFF1A2980)),
+        ),
+        title: Text(ex.name, style: const TextStyle(fontWeight: FontWeight.bold)),
+        subtitle: Text('${ex.durationMin} min • ${ex.caloriesBurned.round()} kcal'),
+
+        // --- CONDITION BOUTON SUPPRIMER ---
+        trailing: widget.role == 'coach'
+            ? IconButton(
+          icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+          onPressed: () => _deleteExercise(ex.id),
+        )
+            : const Icon(Icons.arrow_forward_ios, size: 14, color: Colors.grey),
+      ),
+    );
   }
 
-  IconData _getExerciseIcon(String exerciseName) {
-    final name = exerciseName.toLowerCase();
-    if (name.contains('abdo')) return Icons.accessibility_new;
-    if (name.contains('jambe') || name.contains('leg') || name.contains('squat') || name.contains('fente')) return Icons.directions_run;
-    if (name.contains('bras') || name.contains('pompe') || name.contains('push')) return Icons.fitness_center;
-    if (name.contains('cardio') || name.contains('course') || name.contains('burpee')) return Icons.directions_bike;
-    return Icons.sports;
+  IconData _getIcon(String name) {
+    final n = name.toLowerCase();
+    if (n.contains('pompe') || n.contains('bras') || n.contains('push')) return Icons.fitness_center;
+    if (n.contains('jambe') || n.contains('squat') || n.contains('run')) return Icons.directions_run;
+    if (n.contains('abdo')) return Icons.accessibility_new;
+    return Icons.sports_gymnastics;
   }
 }

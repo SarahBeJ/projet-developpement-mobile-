@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../services/api_service.dart';
-import 'dashboard_screen.dart';
 import 'coach_board_screen.dart';
+import 'dashboard_screen.dart';
 import 'signup_screen.dart';
 import '../theme/app_colors.dart';
 

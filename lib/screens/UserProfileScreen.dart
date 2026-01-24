@@ -29,21 +29,39 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   }
 
   Future<void> _loadUserData() async {
-    final user = await widget.api.getUserProfile();
-    if (user != null) {
-      setState(() {
-        nameController.text = user['name'] ?? '';
-        emailController.text = user['email'] ?? '';
-        heightController.text = user['height']?.toString() ?? '';
-        weightController.text = user['weight']?.toString() ?? '';
-        ageController.text = user['age']?.toString() ?? '';
-        sex = user['sex'] ?? 'male';
-      });
+    setState(() => loading = true);
+    try {
+      final data = await widget.api.getUserProfile();
+      print("Données reçues du serveur: $data"); // Regarde tes logs ici !
+
+      if (data != null) {
+        // Si ton serveur renvoie { "user": { ... } } utilise data['user']
+        // Si ton serveur renvoie directement { ... } utilise data
+        final userData = data.containsKey('user') ? data['user'] : data;
+
+        setState(() {
+          nameController.text = (userData['name'] ?? '').toString();
+          emailController.text = (userData['email'] ?? '').toString();
+          heightController.text = (userData['height'] ?? '').toString();
+          weightController.text = (userData['weight'] ?? '').toString();
+          ageController.text = (userData['age'] ?? '').toString();
+          sex = userData['sex'] ?? 'male';
+        });
+      }
+    } catch (e) {
+      print("Erreur chargement profil: $e");
+    } finally {
+      if (mounted) setState(() => loading = false);
     }
   }
 
   Future<void> _saveProfile() async {
-    setState(() => loading = true);
+    setState(() {
+      loading = true;
+      message = null;
+    });
+
+    // On appelle la méthode qui est DANS l'ApiService
     final success = await widget.api.updateUserProfile(
       nameController.text.trim(),
       emailController.text.trim(),
@@ -52,14 +70,22 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       ageController.text.trim(),
       sex,
     );
+
     setState(() {
       loading = false;
-      message = success ? "Profil mis à jour avec succès" : "Erreur lors de la mise à jour";
+      message = success ? "Profil mis à jour avec succès !" : "Erreur lors de la mise à jour";
     });
+
+    if (success) {
+      // Optionnel : cacher le message après 3 secondes
+      Future.delayed(const Duration(seconds: 3), () {
+        if (mounted) setState(() => message = null);
+      });
+    }
   }
 
   void _logout() {
-    widget.api.logout(); // supprime le token côté API/service
+    widget.api.logout();
     Navigator.pushAndRemoveUntil(
       context,
       MaterialPageRoute(builder: (_) => const LoginScreen()),
@@ -80,18 +106,22 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('Mon Profil'),
+        title: const Text('MON PROFIL', style: TextStyle(fontWeight: FontWeight.bold)),
+        centerTitle: true,
         backgroundColor: AppColors.primary,
+        foregroundColor: Colors.white,
         actions: [
           IconButton(
             icon: const Icon(Icons.logout),
             onPressed: _logout,
-            tooltip: 'Déconnexion',
           ),
         ],
       ),
-      body: SingleChildScrollView(
+      body: loading && nameController.text.isEmpty
+          ? const Center(child: CircularProgressIndicator())
+          : SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
           children: [
@@ -106,121 +136,92 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
             _buildTextField(ageController, 'Âge', Icons.calendar_today, keyboardType: TextInputType.number),
             const SizedBox(height: 16),
             _buildSexField(),
-            const SizedBox(height: 24),
+            const SizedBox(height: 32),
+
             SizedBox(
               width: double.infinity,
               height: 56,
               child: ElevatedButton(
                 onPressed: loading ? null : _saveProfile,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.secondary,
-                  foregroundColor: Colors.white,
-                  elevation: 6,
+                  backgroundColor: AppColors.primary,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
                 child: loading
-                    ? const SizedBox(
-                  height: 20,
-                  width: 20,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                  ),
-                )
-                    : const Text(
-                  'ENREGISTRER',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, letterSpacing: 1.2),
-                ),
+                    ? const CircularProgressIndicator(color: Colors.white)
+                    : const Text('ENREGISTRER LES MODIFICATIONS',
+                    style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
               ),
             ),
-            if (message != null)
-              Container(
-                margin: const EdgeInsets.only(top: 16),
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: AppColors.secondary.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: AppColors.secondary),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.info_outline, color: AppColors.secondary),
-                    const SizedBox(width: 8),
-                    Expanded(child: Text(message!, style: const TextStyle(color: AppColors.textDark))),
-                  ],
-                ),
-              ),
+
+            if (message != null) _buildMessageBanner(),
           ],
         ),
       ),
     );
   }
 
+  Widget _buildMessageBanner() {
+    bool isSuccess = message!.contains("succès");
+    return Container(
+      margin: const EdgeInsets.only(top: 20),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: isSuccess ? Colors.green.withOpacity(0.1) : Colors.red.withOpacity(0.1),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: isSuccess ? Colors.green : Colors.red),
+      ),
+      child: Row(
+        children: [
+          Icon(isSuccess ? Icons.check_circle : Icons.error, color: isSuccess ? Colors.green : Colors.red),
+          const SizedBox(width: 10),
+          Expanded(child: Text(message!, style: TextStyle(color: isSuccess ? Colors.green : Colors.red))),
+        ],
+      ),
+    );
+  }
+
   Widget _buildTextField(TextEditingController controller, String label, IconData icon,
       {TextInputType keyboardType = TextInputType.text}) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 8, offset: Offset(0, 4))],
-      ),
-      child: TextField(
-        controller: controller,
-        keyboardType: keyboardType,
-        decoration: InputDecoration(
-          labelText: label,
-          labelStyle: const TextStyle(color: AppColors.primary),
-          prefixIcon: Icon(icon, color: AppColors.primary),
-          border: InputBorder.none,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-        ),
-        style: const TextStyle(fontSize: 16),
+    return TextField(
+      controller: controller,
+      keyboardType: keyboardType,
+      decoration: InputDecoration(
+        labelText: label,
+        prefixIcon: Icon(icon, color: AppColors.primary),
+        filled: true,
+        fillColor: Colors.white,
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
       ),
     );
   }
 
   Widget _buildSexField() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 8, offset: Offset(0, 4))],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 8.0),
-            child: Text(
-              'Sexe',
-              style: TextStyle(color: AppColors.primary, fontSize: 14, fontWeight: FontWeight.w600),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('Sexe', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary)),
+        Row(
+          children: [
+            Expanded(
+              child: RadioListTile<String>(
+                title: const Text('Homme'),
+                value: 'male',
+                groupValue: sex,
+                onChanged: (v) => setState(() => sex = v!),
+              ),
             ),
-          ),
-          Row(
-            children: [
-              Expanded(
-                child: RadioListTile<String>(
-                  value: 'male',
-                  groupValue: sex,
-                  onChanged: (val) => setState(() => sex = val!),
-                  title: const Text('Homme'),
-                  dense: true,
-                ),
+            Expanded(
+              child: RadioListTile<String>(
+                title: const Text('Femme'),
+                value: 'female',
+                groupValue: sex,
+                onChanged: (v) => setState(() => sex = v!),
               ),
-              Expanded(
-                child: RadioListTile<String>(
-                  value: 'female',
-                  groupValue: sex,
-                  onChanged: (val) => setState(() => sex = val!),
-                  title: const Text('Femme'),
-                  dense: true,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }
