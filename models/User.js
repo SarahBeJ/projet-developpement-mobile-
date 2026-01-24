@@ -11,6 +11,7 @@ const UserSchema = new Schema(
     weight: Number,     // poids
     age: Number,
     sex: { type: String, enum: ['male', 'female'], default: 'male' },
+    role: { type: String, enum: ['user', 'coach'], default: 'user' },
   },
   { timestamps: true }
 );

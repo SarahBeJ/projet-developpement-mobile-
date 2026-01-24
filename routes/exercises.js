@@ -17,9 +17,12 @@ router.post('/', auth, async (req, res) => {
 });
 
 // Get exercises for user
+// Get ALL exercises for everyone (Public library)
 router.get('/', auth, async (req, res) => {
   try {
-    const list = await Exercise.find({ userId: req.userId }).sort({ date: -1 });
+    // On retire le filtre { userId: req.userId }
+    // On récupère tout, trié par date décroissante
+    const list = await Exercise.find({}).sort({ date: -1 });
     res.json(list);
   } catch (err) {
     res.status(500).json({ error: err.message });

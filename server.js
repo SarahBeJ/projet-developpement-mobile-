@@ -10,6 +10,32 @@ dotenv.config();
 import authRouter from './routes/auth.js';
 import mealsRouter from './routes/meals.js';
 import exercisesRouter from './routes/exercises.js';
+import chatRouter from './routes/chat.js';
+import eventsRouter from './routes/events.js';
+
+import { Server } from "socket.io";
+import http from "http";
+
+const server = http.createServer(app);
+const io = new Server(server, { cors: { origin: "*" } });
+
+io.on("connection", (socket) => {
+  console.log("Utilisateur connecté :", socket.id);
+
+  // Rejoindre une "room" spécifique (ex: l'ID de l'utilisateur)
+  socket.on("join", (userId) => {
+    socket.join(userId);
+  });
+
+  // Envoyer un message
+  socket.on("send_message", (data) => {
+    // data = { to: "ID_DESTINATAIRE", message: "Hello", from: "MON_ID" }
+    io.to(data.to).emit("receive_message", data);
+  });
+});
+
+server.listen(5000, () => console.log("Serveur chat sur port 5000"));
+
 
 const app = express();
 
@@ -25,6 +51,9 @@ app.use(express.json());      // Parser le JSON
 app.use('/api/auth', authRouter);          // login / register / profile
 app.use('/api/meals', mealsRouter);        // CRUD meals
 app.use('/api/exercises', exercisesRouter); // CRUD exercises
+app.use('/api/chat', chatRouter);
+app.use('/api/events',eventsRouter);
+
 
 /* =======================
    Variables & Connexion DB

@@ -16,10 +16,11 @@ router.post('/', auth, async (req, res) => {
   }
 });
 
-// Get meals for user
+/// Get ALL meals for everyone
 router.get('/', auth, async (req, res) => {
   try {
-    const meals = await Meal.find({ userId: req.userId }).sort({ date: -1 });
+    // On retire le filtre userId pour récupérer TOUS les repas de la collection
+    const meals = await Meal.find({}).sort({ date: -1 });
     res.json(meals);
   } catch (err) {
     res.status(500).json({ error: err.message });
